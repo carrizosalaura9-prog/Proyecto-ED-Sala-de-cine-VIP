@@ -4,11 +4,27 @@
  */
 package potros.itson.edu;
 
+import java.awt.Color;
+import java.util.ArrayList;
+import javax.swing.JButton;
+import javax.swing.JOptionPane;
+import javax.swing.table.DefaultTableModel;
+
 /**
  *
  * @author Dell
  */
 public class CineVIP_GUI extends javax.swing.JFrame {
+    
+    
+    private Funcion[] funciones = new Funcion[3];
+    private ArrayList<Boleto> listaBoletos = new ArrayList<>();
+    private JButton[][] botones = new JButton[4][4];
+    private boolean[][] seleccionados = new boolean[4][4];
+
+    private Color verdeDisponible = new Color(0, 204, 51);
+    private Color amarilloSeleccionado = new Color(228, 228, 70);
+    private Color rojoOcupado = new Color(204, 0, 51);
     
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(CineVIP_GUI.class.getName());
 
@@ -17,8 +33,125 @@ public class CineVIP_GUI extends javax.swing.JFrame {
      */
     public CineVIP_GUI() {
         initComponents();
+        iniciarSala();
+    }
+    
+    private void iniciarSala() {
+        for (int i = 0; i < 3; i++) {
+            funciones[i] = new Funcion(jComboBox1.getItemAt(i));
+        }
+
+        botones[0][0] = btnA1; botones[0][1] = btnA2; botones[0][2] = btnA3; botones[0][3] = btnA4;
+        botones[1][0] = btnB1; botones[1][1] = btnB2; botones[1][2] = btnB3; botones[1][3] = btnB4;
+        botones[2][0] = btnC1; botones[2][1] = btnC2; botones[2][2] = btnC3; botones[2][3] = btnC4;
+        botones[3][0] = btnD1; botones[3][1] = btnD2; botones[3][2] = btnD3; botones[3][3] = btnD4;
+
+        jTextField1.setEditable(false);
+        txtTotal.setEditable(false);
+        spnBoletos.setEnabled(false);
+
+        ((DefaultTableModel) tblReporteGeneral.getModel()).setRowCount(0);
+        ((DefaultTableModel) tblReporteFuncion.getModel()).setRowCount(0);
+
+        actualizarMapaAsientos();
+        actualizarReportes();
     }
 
+    private void seleccionarAsiento(int fila, int col, JButton boton) {
+        int index = jComboBox1.getSelectedIndex();
+
+        if (funciones[index].estaOcupado(fila, col)) {
+            JOptionPane.showMessageDialog(this, "El asiento " + boton.getText() + " ya está ocupado.");
+            return;
+        }
+
+        if (seleccionados[fila][col]) {
+            seleccionados[fila][col] = false;
+            boton.setBackground(verdeDisponible);
+        } else {
+            seleccionados[fila][col] = true;
+            boton.setBackground(amarilloSeleccionado);
+        }
+
+        calcularTotal();
+    }
+
+    private void actualizarMapaAsientos() {
+        int index = jComboBox1.getSelectedIndex();
+        if (index < 0) return;
+
+        for (int i = 0; i < 4; i++) {
+            for (int j = 0; j < 4; j++) {
+                seleccionados[i][j] = false;
+                botones[i][j].setForeground(Color.WHITE);
+                if (funciones[index].estaOcupado(i, j)) {
+                    botones[i][j].setBackground(rojoOcupado);
+                } else {
+                    botones[i][j].setBackground(verdeDisponible);
+                }
+            }
+        }
+        calcularTotal();
+    }
+
+    private void calcularTotal() {
+        int cantidad = 0;
+        String asientosTexto = "";
+
+        for (int i = 0; i < 4; i++) {
+            for (int j = 0; j < 4; j++) {
+                if (seleccionados[i][j]) {
+                    cantidad++;
+                    if (asientosTexto.isEmpty()) {
+                        asientosTexto = botones[i][j].getText();
+                    } else {
+                        asientosTexto += ", " + botones[i][j].getText();
+                    }
+                }
+            }
+        }
+
+        jTextField1.setText(asientosTexto);
+        spnBoletos.setValue(cantidad);
+
+        try {
+            double precio = Double.parseDouble(txtPrecio.getText().trim());
+            txtTotal.setText("$" + (cantidad * precio));
+        } catch (NumberFormatException e) {
+            txtTotal.setText("$0.0");
+        }
+    }
+
+    private void actualizarReportes() {
+        DefaultTableModel modeloGeneral = (DefaultTableModel) tblReporteGeneral.getModel();
+        modeloGeneral.setRowCount(0);
+
+        double gananciaTotal = 0;
+        for (Boleto b : listaBoletos) {
+            modeloGeneral.addRow(new Object[]{
+                b.getCliente(),
+                b.getFuncion(),
+                b.getAsiento(),
+                "$" + b.getPrecio()
+            });
+            gananciaTotal += b.getPrecio();
+        }
+
+        jLabel14.setText(String.valueOf(listaBoletos.size()));
+        jLabel16.setText("$" + gananciaTotal);
+
+        DefaultTableModel modeloFuncion = (DefaultTableModel) tblReporteFuncion.getModel();
+        modeloFuncion.setRowCount(0);
+
+        for (Funcion f : funciones) {
+            modeloFuncion.addRow(new Object[]{
+                f.getNombre(),
+                f.getBoletosVendidos(),
+                "$" + f.getGananciaTotal()
+            });
+        }
+    }
+    
     /**
      * This method is called from within the constructor to initialize the form.
      * WARNING: Do NOT modify this code. The content of this method is always
@@ -125,37 +258,52 @@ public class CineVIP_GUI extends javax.swing.JFrame {
         );
 
         btnA1.setText("A1");
+        btnA1.addActionListener(this::btnA1ActionPerformed);
 
         btnA2.setText("A2");
+        btnA2.addActionListener(this::btnA2ActionPerformed);
 
         btnA3.setText("A3");
+        btnA3.addActionListener(this::btnA3ActionPerformed);
 
         btnA4.setText("A4");
+        btnA4.addActionListener(this::btnA4ActionPerformed);
 
         btnB1.setText("B1");
+        btnB1.addActionListener(this::btnB1ActionPerformed);
 
         btnB2.setText("B2");
+        btnB2.addActionListener(this::btnB2ActionPerformed);
 
         btnB3.setText("B3");
+        btnB3.addActionListener(this::btnB3ActionPerformed);
 
         btnB4.setText("B4");
+        btnB4.addActionListener(this::btnB4ActionPerformed);
 
         btnC1.setText("C1");
+        btnC1.addActionListener(this::btnC1ActionPerformed);
 
         btnC2.setText("C2");
         btnC2.addActionListener(this::btnC2ActionPerformed);
 
         btnC3.setText("C3");
+        btnC3.addActionListener(this::btnC3ActionPerformed);
 
         btnC4.setText("C4");
+        btnC4.addActionListener(this::btnC4ActionPerformed);
 
         btnD1.setText("D1");
+        btnD1.addActionListener(this::btnD1ActionPerformed);
 
         btnD2.setText("D2");
+        btnD2.addActionListener(this::btnD2ActionPerformed);
 
         btnD3.setText("D3");
+        btnD3.addActionListener(this::btnD3ActionPerformed);
 
         btnD4.setText("D4");
+        btnD4.addActionListener(this::btnD4ActionPerformed);
 
         jPanel5.setBackground(new java.awt.Color(0, 204, 51));
         jPanel5.setToolTipText("");
@@ -251,6 +399,13 @@ public class CineVIP_GUI extends javax.swing.JFrame {
         jLabel9.setFont(new java.awt.Font("Nirmala Text", 1, 14)); // NOI18N
         jLabel9.setText("Precio:");
 
+        txtPrecio.addActionListener(this::txtPrecioActionPerformed);
+        txtPrecio.addKeyListener(new java.awt.event.KeyAdapter() {
+            public void keyReleased(java.awt.event.KeyEvent evt) {
+                txtPrecioKeyReleased(evt);
+            }
+        });
+
         jLabel10.setFont(new java.awt.Font("Nirmala Text", 1, 14)); // NOI18N
         jLabel10.setText("Asientos:");
 
@@ -258,6 +413,7 @@ public class CineVIP_GUI extends javax.swing.JFrame {
         jButton1.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         jButton1.setForeground(new java.awt.Color(255, 255, 255));
         jButton1.setText("Confirmar");
+        jButton1.addActionListener(this::jButton1ActionPerformed);
 
         jLabel11.setFont(new java.awt.Font("Nirmala Text", 1, 14)); // NOI18N
         jLabel11.setText("Boletos:");
@@ -269,6 +425,7 @@ public class CineVIP_GUI extends javax.swing.JFrame {
         btnVaciar.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         btnVaciar.setForeground(new java.awt.Color(255, 255, 255));
         btnVaciar.setText("Vaciar");
+        btnVaciar.addActionListener(this::btnVaciarActionPerformed);
 
         javax.swing.GroupLayout jPanel8Layout = new javax.swing.GroupLayout(jPanel8);
         jPanel8.setLayout(jPanel8Layout);
@@ -661,12 +818,157 @@ public class CineVIP_GUI extends javax.swing.JFrame {
     }//GEN-LAST:event_jComboBox1KeyReleased
 
     private void jComboBox1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jComboBox1ActionPerformed
-        // TODO add your handling code here:
+        actualizarMapaAsientos();
     }//GEN-LAST:event_jComboBox1ActionPerformed
 
     private void btnC2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnC2ActionPerformed
-        // TODO add your handling code here:
+    seleccionarAsiento(2, 1, btnC2);
     }//GEN-LAST:event_btnC2ActionPerformed
+
+    private void jButton1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton1ActionPerformed
+    double precio;
+        try {
+            precio = Double.parseDouble(txtPrecio.getText().trim());
+            if (precio <= 0) {
+                JOptionPane.showMessageDialog(this, "Ingresa un precio mayor a 0.");
+                return;
+            }
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(this, "Ingresa un precio válido.");
+            return;
+        }
+
+        int cantidad = (int) spnBoletos.getValue();
+        if (cantidad == 0) {
+            JOptionPane.showMessageDialog(this, "Selecciona al menos un asiento disponible.");
+            return;
+        }
+
+        String cliente = txtNombreCliente.getText().trim();
+        if (cliente.isEmpty()) {
+            cliente = "Público general";
+        }
+
+        int index = jComboBox1.getSelectedIndex();
+        Funcion funcionActual = funciones[index];
+
+        for (int i = 0; i < 4; i++) {
+            for (int j = 0; j < 4; j++) {
+                if (seleccionados[i][j]) {
+                    String asiento = botones[i][j].getText();
+                    Boleto boleto = new Boleto(cliente, funcionActual.getNombre(), asiento, precio);
+                    funcionActual.ocuparAsiento(i, j, boleto);
+                    listaBoletos.add(boleto);
+                }
+            }
+        }
+
+        JOptionPane.showMessageDialog(this, "Venta realizada con éxito.");
+        txtNombreCliente.setText("");
+        actualizarMapaAsientos();
+        actualizarReportes();
+    }//GEN-LAST:event_jButton1ActionPerformed
+
+    private void btnVaciarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnVaciarActionPerformed
+     String asientoBuscado = JOptionPane.showInputDialog(this, "Ingresa el asiento a vaciar (ej. A1):");
+        if (asientoBuscado == null || asientoBuscado.trim().isEmpty()) {
+            return;
+        }
+
+        asientoBuscado = asientoBuscado.trim().toUpperCase();
+        int index = jComboBox1.getSelectedIndex();
+        Funcion funcionActual = funciones[index];
+
+        for (int i = 0; i < 4; i++) {
+            for (int j = 0; j < 4; j++) {
+                if (botones[i][j].getText().equalsIgnoreCase(asientoBuscado)) {
+                    if (!funcionActual.estaOcupado(i, j)) {
+                        JOptionPane.showMessageDialog(this, "El asiento " + asientoBuscado + " ya está disponible.");
+                        return;
+                    }
+
+                    Boleto eliminado = funcionActual.vaciarAsiento(i, j);
+                    listaBoletos.remove(eliminado);
+
+                    actualizarMapaAsientos();
+                    actualizarReportes();
+                    JOptionPane.showMessageDialog(this, "El asiento " + asientoBuscado + " ha sido vaciado.");
+                    return;
+                }
+            }
+        }
+
+        JOptionPane.showMessageDialog(this, "No se encontró el asiento " + asientoBuscado + ".");
+    
+    }//GEN-LAST:event_btnVaciarActionPerformed
+
+    private void txtPrecioActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_txtPrecioActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_txtPrecioActionPerformed
+
+    private void txtPrecioKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_txtPrecioKeyReleased
+     calcularTotal();
+    }//GEN-LAST:event_txtPrecioKeyReleased
+
+    private void btnA1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnA1ActionPerformed
+    seleccionarAsiento(0, 0, btnA1);
+    }//GEN-LAST:event_btnA1ActionPerformed
+
+    private void btnA2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnA2ActionPerformed
+    seleccionarAsiento(0, 1, btnA2);
+    }//GEN-LAST:event_btnA2ActionPerformed
+
+    private void btnA3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnA3ActionPerformed
+    seleccionarAsiento(0, 2, btnA3);
+    }//GEN-LAST:event_btnA3ActionPerformed
+
+    private void btnA4ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnA4ActionPerformed
+    seleccionarAsiento(0, 3, btnA4);
+    }//GEN-LAST:event_btnA4ActionPerformed
+
+    private void btnB1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnB1ActionPerformed
+    seleccionarAsiento(1, 0, btnB1);
+    }//GEN-LAST:event_btnB1ActionPerformed
+
+    private void btnB2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnB2ActionPerformed
+     seleccionarAsiento(1, 1, btnB2);
+    }//GEN-LAST:event_btnB2ActionPerformed
+
+    private void btnB3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnB3ActionPerformed
+       seleccionarAsiento(1, 2, btnB3);
+    }//GEN-LAST:event_btnB3ActionPerformed
+
+    private void btnB4ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnB4ActionPerformed
+      seleccionarAsiento(1, 3, btnB4);
+    }//GEN-LAST:event_btnB4ActionPerformed
+
+    private void btnC1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnC1ActionPerformed
+     seleccionarAsiento(2, 0, btnC1);
+    }//GEN-LAST:event_btnC1ActionPerformed
+
+    private void btnC3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnC3ActionPerformed
+       seleccionarAsiento(2, 2, btnC3);
+    }//GEN-LAST:event_btnC3ActionPerformed
+
+    private void btnC4ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnC4ActionPerformed
+     seleccionarAsiento(2, 3, btnC4);
+    }//GEN-LAST:event_btnC4ActionPerformed
+
+    private void btnD1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnD1ActionPerformed
+      seleccionarAsiento(3, 0, btnD1);
+    }//GEN-LAST:event_btnD1ActionPerformed
+
+    private void btnD2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnD2ActionPerformed
+       seleccionarAsiento(3, 1, btnD2);
+    }//GEN-LAST:event_btnD2ActionPerformed
+
+    private void btnD3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnD3ActionPerformed
+        seleccionarAsiento(3, 2, btnD3);
+    }//GEN-LAST:event_btnD3ActionPerformed
+
+    private void btnD4ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnD4ActionPerformed
+       seleccionarAsiento(3, 3, btnD4);
+    }//GEN-LAST:event_btnD4ActionPerformed
 
     /**
      * @param args the command line arguments
